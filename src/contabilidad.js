@@ -8,7 +8,7 @@
 //
 // Este módulo es puro: no lee nada, solo combina. Se prueba sin OneDrive.
 
-import { dosCifras, palabras } from './motor.js?v=mx4h7iii';
+import { dosCifras, palabras } from './motor.js?v=mx4hfqwu';
 
 export const RUTAS = (mes, anio) => {
   const carpeta = `Nóminas/${dosCifras(mes)}${anio}`;
