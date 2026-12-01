@@ -6,7 +6,7 @@
 // Regla de oro (RGPD): cada PDF se asigna al cliente por el NIF del DECLARANTE que figura dentro del PDF,
 // nunca por el nombre del fichero. Lo que no se lee con seguridad no se envía: se pregunta.
 
-import { lineas } from './dividir.js?v=mx4hfqwu';
+import { lineas } from './dividir.js?v=mx4hnosh';
 
 export const RE_NIF = /\b([0-9]{8}[A-Z]|[XYZKLM][0-9]{7}[A-Z]|[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J])\b/;
 const RE_IMPORTE = /^-?\d{1,3}(?:\.\d{3})*,\d{2}$/;
@@ -306,8 +306,13 @@ export function leerControlDecl(tabla) {
 
 // ---- Texto del correo --------------------------------------------------------------------
 
+/** "Modelo 303 (IVA)"; el 202 va solo como "Modelo 202" (la frase de entrada ya dice qué es). */
+function nombreLinea(modelo) {
+  return modelo === '202' ? 'Modelo 202' : `Modelo ${modelo} (${NOMBRE_MODELO[modelo] ?? 'autoliquidación'})`;
+}
+
 function lineaModelo(d, detalleCargo) {
-  const nombre = `Modelo ${d.modelo} (${NOMBRE_MODELO[d.modelo] ?? 'autoliquidación'})`;
+  const nombre = nombreLinea(d.modelo);
   switch (d.resultado) {
     case 'INGRESO':
       return `${nombre}: ${euros(d.importe)} a pagar.${detalleCargo ? ` Se cargará el ${fechaLarga(d.fechaCargo)} en la cuenta ${ibanBonito(d.iban)}.` : ''}`;
@@ -333,6 +338,10 @@ export function interpretarSaludo(s) {
   const t = String(s ?? '').trim();
   if (!t) return { inicio: 'Buenos días,', plural: false };
   if (t.startsWith('(')) return { inicio: 'Hola,', plural: /plural/i.test(t) };
+  // Saludo completo escrito en el maestro: "Buenos días Saulo Fabricio" → tal cual, con coma.
+  if (/^(buenos d[íi]as|buenas tardes|buenas|hola|estimad[oa]s?)\b/i.test(t)) {
+    return { inicio: t.endsWith(',') ? t : `${t},`, plural: /\s(y|e)\s/i.test(t) || /\b(chic[oa]s|a tod[oa]s|equipo)\b/i.test(t) };
+  }
   const plural = /^(chic[oa]s|a tod[oa]s|equipo)$/i.test(t) || /\s(y|e)\s/i.test(t);
   return { inicio: `Hola ${t},`, plural };
 }
@@ -353,7 +362,7 @@ export function redactarCorreo({ saludo, decls, c }) {
       const como = d.pago === 'NRC' ? `pagado con NRC ${d.nrc}` : d.pago === 'EFECTIVO' ? 'forma de pago: efectivo'
         : d.pago === 'DEUDA' ? 'con reconocimiento de deuda' : 'sin domiciliación';
       pendientesTexto.push(`Modelo ${d.modelo}: ${como}`);
-      return `Modelo ${d.modelo} (${NOMBRE_MODELO[d.modelo] ?? 'autoliquidación'}): ${euros(d.importe)}. [${como}: escribe cómo se paga]`;
+      return `${nombreLinea(d.modelo)}: ${euros(d.importe)}. [${como}: escribe cómo se paga]`;
     }
     return lineaModelo(d, detallePorLinea);
   });

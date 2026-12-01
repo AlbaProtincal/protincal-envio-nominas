@@ -2,10 +2,10 @@
 // los PDF presentados (leídos con pdf.js), el maestro de correos, el control de la skill, el registro de
 // descargas de Quantum, el registro de envíos de la app y lo que hay en Enviados.
 // Escribe una sola cosa: el registro de envíos de la app (JSON), y solo tras enviar un correo.
-import * as graph from './graph.js?v=mx4hfqwu';
-import { leerXlsx } from './xlsx.js?v=mx4hfqwu';
-import { leerPaginas } from './dividir.js?v=mx4hfqwu';
-import { analizarDeclaracion, lineasDePaginas, leerMaestroDecl, leerControlDecl } from './declaraciones.js?v=mx4hfqwu';
+import * as graph from './graph.js?v=mx4hnosh';
+import { leerXlsx } from './xlsx.js?v=mx4hnosh';
+import { leerPaginas } from './dividir.js?v=mx4hnosh';
+import { analizarDeclaracion, lineasDePaginas, leerMaestroDecl, leerControlDecl } from './declaraciones.js?v=mx4hnosh';
 
 export const RAIZ_DECLARACIONES = 'PROTINCAL ASESORES/AGENCIA TRIBUTARIA/DECLARACIONES';
 export const MAESTRO_DECL = 'MAESTRO emails declaraciones.xlsx';
@@ -13,7 +13,7 @@ export const MAESTRO_DECL = 'MAESTRO emails declaraciones.xlsx';
 let pdfjs = null;
 async function cargarPdfjs() {
   if (!pdfjs) {
-    pdfjs = await import('../vendor/pdf.min.mjs?v=mx4hfqwu');
+    pdfjs = await import('../vendor/pdf.min.mjs?v=mx4hnosh');
     pdfjs.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdf.worker.min.mjs', import.meta.url).href;
   }
   return pdfjs;

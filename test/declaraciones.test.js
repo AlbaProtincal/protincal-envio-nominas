@@ -176,3 +176,11 @@ test('dos clientes con el mismo correo: el asunto lleva el nombre de la empresa'
   const r = prechequeoDecl({ c: c3p, maestro: m, declaraciones: [decl('B12345678'), decl('B11111111')] });
   assert.deepEqual(r.listos.map((x) => x.asunto).sort(), ['Pago fraccionado Impuesto sobre Sociedades - EMPRESA DOS SL', 'Pago fraccionado Impuesto sobre Sociedades - EMPRESA UNO SL']);
 });
+
+test('saludo completo del maestro y línea del 202 sin descripción', async () => {
+  const { interpretarSaludo } = await import('../src/declaraciones.js');
+  assert.deepEqual(interpretarSaludo('Buenos días Saulo Fabricio'), { inicio: 'Buenos días Saulo Fabricio,', plural: false });
+  const r = redactarCorreo({ saludo: 'Buenos días Saulo Fabricio', decls: [{ modelo: '202', resultado: 'INGRESO', importe: 3727.04, iban: 'ES0000000000000000000001', pago: 'DOMICILIACION', fechaCargo: '2026-12-21' }], c: c3p });
+  assert.match(r.texto, /^Buenos días Saulo Fabricio,\n\nTe adjunto/);
+  assert.match(r.texto, /\n• Modelo 202: 3\.727,04 € a pagar\.\n/);
+});

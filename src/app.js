@@ -1,13 +1,13 @@
 // Pantalla del pre-chequeo. Dibuja lo que decide el motor; no decide nada por su cuenta.
 // De momento trabaja con datos de demostración: la lectura de OneDrive y el envío real
 // se conectan cuando la app esté registrada en Microsoft 365.
-import { leerMaestro, prechequeo, MESES, dosCifras } from './motor.js?v=mx4hfqwu';
-import { demo } from './demo.js?v=mx4hfqwu';
-import { cuerpoHtml, CID_LOGO } from './correo.js?v=mx4hfqwu';
-import * as graph from './graph.js?v=mx4hfqwu';
-import { cargarMes, prepararSS, ejecutarSS, prepararDivision, ejecutarDivision, cargarContabilidad, guardarMarca, cargarEntregas, guardarEntrega } from './datos.js?v=mx4hfqwu';
-import { tablero, marcar, leerControl, estadoVacio, textoPaso, formatoEuros, PASO } from './contabilidad.js?v=mx4hfqwu';
-import * as decl from './vista-declaraciones.js?v=mx4hfqwu';
+import { leerMaestro, prechequeo, MESES, dosCifras } from './motor.js?v=mx4hnosh';
+import { demo } from './demo.js?v=mx4hnosh';
+import { cuerpoHtml, CID_LOGO } from './correo.js?v=mx4hnosh';
+import * as graph from './graph.js?v=mx4hnosh';
+import { cargarMes, prepararSS, ejecutarSS, prepararDivision, ejecutarDivision, cargarContabilidad, guardarMarca, cargarEntregas, guardarEntrega } from './datos.js?v=mx4hnosh';
+import { tablero, marcar, leerControl, estadoVacio, textoPaso, formatoEuros, PASO } from './contabilidad.js?v=mx4hnosh';
+import * as decl from './vista-declaraciones.js?v=mx4hnosh';
 
 const estado = {
   mes: demo.mes, anio: demo.anio,
@@ -317,9 +317,9 @@ function cabeceraHtml(ss) {
     </header>
     ${sesion}
     <nav class="pestanas" aria-label="Secciones">
-      <button class="pest" data-accion="vista" data-id="envio" aria-current="${estado.vista === 'envio' ? 'page' : 'false'}">Envío</button>
-      <button class="pest" data-accion="vista" data-id="contabilidad" aria-current="${estado.vista === 'contabilidad' ? 'page' : 'false'}">Contabilidad</button>
-      <button class="pest" data-accion="vista" data-id="declaraciones" aria-current="${enDecl ? 'page' : 'false'}">Declaraciones</button>
+      <button class="pest" data-accion="vista" data-id="envio" aria-current="${estado.vista === 'envio' ? 'page' : 'false'}">Envío nóminas</button>
+      <button class="pest" data-accion="vista" data-id="contabilidad" aria-current="${estado.vista === 'contabilidad' ? 'page' : 'false'}">Contabilidad nóminas</button>
+      <button class="pest" data-accion="vista" data-id="declaraciones" aria-current="${enDecl ? 'page' : 'false'}">Envío declaraciones</button>
     </nav>
     ${enDecl ? '' : real
       ? '<p class="demo" role="note">Lee tus carpetas y tu correo. Envía las nóminas, divide los seguros sociales y las nóminas y guarda las marcas de contabilidad, siempre cuando tú lo confirmas. Todavía no modifica el maestro.</p>'
