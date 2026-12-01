@@ -6,7 +6,7 @@
 // Regla de oro (RGPD): cada PDF se asigna al cliente por el NIF del DECLARANTE que figura dentro del PDF,
 // nunca por el nombre del fichero. Lo que no se lee con seguridad no se envía: se pregunta.
 
-import { lineas } from './dividir.js?v=mx4h6joh';
+import { lineas } from './dividir.js?v=mx4h7iii';
 
 export const RE_NIF = /\b([0-9]{8}[A-Z]|[XYZKLM][0-9]{7}[A-Z]|[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J])\b/;
 const RE_IMPORTE = /^-?\d{1,3}(?:\.\d{3})*,\d{2}$/;
@@ -499,6 +499,11 @@ export function prechequeoDecl({ c, maestro, declaraciones = [], ilegibles = [],
     }
     cli.estado = cli.faltan.length ? ESTADO_D.ESPERANDO : ESTADO_D.LISTO;
   }
+
+  // Si varios clientes comparten correo, el asunto lleva el nombre de la empresa (como en las nóminas).
+  const porCorreo = new Map();
+  for (const cl of clientes) if (cl.decls.length && cl.email) porCorreo.set(cl.email.toLowerCase(), (porCorreo.get(cl.email.toLowerCase()) ?? 0) + 1);
+  for (const cl of clientes) if (cl.asunto && porCorreo.get(cl.email.toLowerCase()) > 1) cl.asunto = `${cl.asunto} - ${cl.titular}`;
 
   // Comprobación final: ningún fichero en dos correos.
   const usados = new Map();

@@ -170,3 +170,9 @@ test('saludo genérico, en plural y NADA en el maestro', async () => {
   assert.equal(x.noSeEnvia.length, 1);
   assert.equal(x.listos.length, 0);
 });
+
+test('dos clientes con el mismo correo: el asunto lleva el nombre de la empresa', () => {
+  const m = leerMaestroDecl([['NIF', 'TITULAR', 'EMAIL'], ['B12345678', 'EMPRESA UNO SL', 'comun@ejemplo.es'], ['B11111111', 'EMPRESA DOS SL', 'comun@ejemplo.es']]).filas;
+  const r = prechequeoDecl({ c: c3p, maestro: m, declaraciones: [decl('B12345678'), decl('B11111111')] });
+  assert.deepEqual(r.listos.map((x) => x.asunto).sort(), ['Pago fraccionado Impuesto sobre Sociedades - EMPRESA DOS SL', 'Pago fraccionado Impuesto sobre Sociedades - EMPRESA UNO SL']);
+});

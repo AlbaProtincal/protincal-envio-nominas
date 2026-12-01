@@ -1,13 +1,13 @@
 // Pantalla del pre-chequeo. Dibuja lo que decide el motor; no decide nada por su cuenta.
 // De momento trabaja con datos de demostración: la lectura de OneDrive y el envío real
 // se conectan cuando la app esté registrada en Microsoft 365.
-import { leerMaestro, prechequeo, MESES, dosCifras } from './motor.js?v=mx4h6joh';
-import { demo } from './demo.js?v=mx4h6joh';
-import { cuerpoHtml, CID_LOGO } from './correo.js?v=mx4h6joh';
-import * as graph from './graph.js?v=mx4h6joh';
-import { cargarMes, prepararSS, ejecutarSS, prepararDivision, ejecutarDivision, cargarContabilidad, guardarMarca, cargarEntregas, guardarEntrega } from './datos.js?v=mx4h6joh';
-import { tablero, marcar, leerControl, estadoVacio, textoPaso, formatoEuros, PASO } from './contabilidad.js?v=mx4h6joh';
-import * as decl from './vista-declaraciones.js?v=mx4h6joh';
+import { leerMaestro, prechequeo, MESES, dosCifras } from './motor.js?v=mx4h7iii';
+import { demo } from './demo.js?v=mx4h7iii';
+import { cuerpoHtml, CID_LOGO } from './correo.js?v=mx4h7iii';
+import * as graph from './graph.js?v=mx4h7iii';
+import { cargarMes, prepararSS, ejecutarSS, prepararDivision, ejecutarDivision, cargarContabilidad, guardarMarca, cargarEntregas, guardarEntrega } from './datos.js?v=mx4h7iii';
+import { tablero, marcar, leerControl, estadoVacio, textoPaso, formatoEuros, PASO } from './contabilidad.js?v=mx4h7iii';
+import * as decl from './vista-declaraciones.js?v=mx4h7iii';
 
 const estado = {
   mes: demo.mes, anio: demo.anio,
