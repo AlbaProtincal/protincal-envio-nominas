@@ -2,10 +2,10 @@
 // los PDF presentados (leídos con pdf.js), el maestro de correos, el control de la skill, el registro de
 // descargas de Quantum, el registro de envíos de la app y lo que hay en Enviados.
 // Escribe una sola cosa: el registro de envíos de la app (JSON), y solo tras enviar un correo.
-import * as graph from './graph.js?v=mwujllld';
-import { leerXlsx } from './xlsx.js?v=mwujllld';
-import { leerPaginas } from './dividir.js?v=mwujllld';
-import { analizarDeclaracion, lineasDePaginas, leerMaestroDecl, leerControlDecl } from './declaraciones.js?v=mwujllld';
+import * as graph from './graph.js?v=mx4h6joh';
+import { leerXlsx } from './xlsx.js?v=mx4h6joh';
+import { leerPaginas } from './dividir.js?v=mx4h6joh';
+import { analizarDeclaracion, lineasDePaginas, leerMaestroDecl, leerControlDecl } from './declaraciones.js?v=mx4h6joh';
 
 export const RAIZ_DECLARACIONES = 'PROTINCAL ASESORES/AGENCIA TRIBUTARIA/DECLARACIONES';
 export const MAESTRO_DECL = 'MAESTRO emails declaraciones.xlsx';
@@ -13,7 +13,7 @@ export const MAESTRO_DECL = 'MAESTRO emails declaraciones.xlsx';
 let pdfjs = null;
 async function cargarPdfjs() {
   if (!pdfjs) {
-    pdfjs = await import('../vendor/pdf.min.mjs?v=mwujllld');
+    pdfjs = await import('../vendor/pdf.min.mjs?v=mx4h6joh');
     pdfjs.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdf.worker.min.mjs', import.meta.url).href;
   }
   return pdfjs;
@@ -72,7 +72,9 @@ async function leerRegistroDescargas(base, anio) {
   const [cab, ...filas] = texto.split(/\r?\n/).filter(Boolean).map((l) => l.split(';'));
   const i = (n) => cab.findIndex((c) => c.trim().toLowerCase() === n);
   const [iNif, iMod, iPer] = [i('nif'), i('modelo'), i('periodo')];
-  return filas.map((f2) => ({ nif: (f2[iNif] ?? '').trim().toUpperCase(), modelo: (f2[iMod] ?? '').trim(), periodo: (f2[iPer] ?? '').trim().toUpperCase() }));
+  const iNom = i('nombre');
+  return filas.map((f2) => ({ nif: (f2[iNif] ?? '').trim().toUpperCase(), nombre: (f2[iNom] ?? '').trim(), modelo: (f2[iMod] ?? '').trim(), periodo: (f2[iPer] ?? '').trim().toUpperCase() }))
+    .filter((r) => r.nif && r.nif !== '0');
 }
 
 async function enTandas(lista, tamano, tarea) {
@@ -108,8 +110,12 @@ export async function cargarCampana(c, avisar = () => {}) {
   const control = leerControlDecl(tablaControl);
 
   // Qué presentó cada cliente en el periodo anterior (del registro de descargas de Quantum).
-  const anteriores = new Map();
-  const apuntar = (nif, modelo) => { if (!anteriores.has(nif)) anteriores.set(nif, new Set()); anteriores.get(nif).add(modelo); };
+  const anteriores = new Map(), nombres = new Map();
+  const apuntar = (r, modelo) => {
+    if (!anteriores.has(r.nif)) anteriores.set(r.nif, new Set());
+    anteriores.get(r.nif).add(modelo);
+    if (r.nombre) nombres.set(r.nif, r.nombre);
+  };
   const ant = c.anterior;
   const anios = new Set();
   if (ant.trimestre) { anios.add(ant.trimestre.anio); anios.add(ant.trimestre.anio + 1); }
@@ -118,10 +124,10 @@ export async function cargarCampana(c, avisar = () => {}) {
   for (const a of anios) registros.set(a, await leerRegistroDescargas(base, a).catch(() => []));
   if (ant.trimestre) {
     for (const a of [ant.trimestre.anio, ant.trimestre.anio + 1]) {
-      for (const r of registros.get(a) ?? []) if (r.periodo === `${ant.trimestre.t}T` && r.modelo !== '202') apuntar(r.nif, r.modelo);
+      for (const r of registros.get(a) ?? []) if (r.periodo === `${ant.trimestre.t}T` && r.modelo !== '202') apuntar(r, r.modelo);
     }
   }
-  if (ant.p202) for (const r of registros.get(ant.p202.anio) ?? []) if (r.periodo === `${ant.p202.p}P` && r.modelo === '202') apuntar(r.nif, '202');
+  if (ant.p202) for (const r of registros.get(ant.p202.anio) ?? []) if (r.periodo === `${ant.p202.p}P` && r.modelo === '202') apuntar(r, '202');
 
   // Lectura de los PDF (4 a la vez).
   const declaraciones = [], ilegibles = [], aplazamientos = [];
@@ -142,7 +148,7 @@ export async function cargarCampana(c, avisar = () => {}) {
   const enviadosOutlook = await graph.enviadosDesde(desde).catch((e) => { avisos.push(`No se ha podido leer Enviados: ${e.message}`); return []; });
 
   return {
-    ok: true, declaraciones, ilegibles, aplazamientos, maestro, erroresMaestro, control, anteriores,
+    ok: true, declaraciones, ilegibles, aplazamientos, maestro, erroresMaestro, control, anteriores, nombres,
     enviosApp: envios.datos?.envios ?? {}, enviadosOutlook, avisos, nFicheros: ficheros.length,
   };
 }

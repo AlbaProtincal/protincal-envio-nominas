@@ -3,10 +3,10 @@
 import {
   prechequeoDecl, campanaPorDefecto, campanasElegibles, campana, euros, ibanBonito, fechaLarga, textoIncompleto,
   NOMBRE_MODELO, leerMaestroDecl, emailValido,
-} from './declaraciones.js?v=mwujllld';
-import { cargarCampana, descargarAdjuntos, registrarEnvio } from './datos-declaraciones.js?v=mwujllld';
-import { cuerpoHtml, CID_LOGO } from './correo.js?v=mwujllld';
-import * as graph from './graph.js?v=mwujllld';
+} from './declaraciones.js?v=mx4h6joh';
+import { cargarCampana, descargarAdjuntos, registrarEnvio } from './datos-declaraciones.js?v=mx4h6joh';
+import { cuerpoHtml, CID_LOGO } from './correo.js?v=mx4h6joh';
+import * as graph from './graph.js?v=mx4h6joh';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const kb = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.round(b / 1024)} KB`);
@@ -241,6 +241,9 @@ export function html() {
     ${seccion('d-enviados', 'Ya enviados', r.yaEnviados.length, r.yaEnviados.length
     ? `<ul class="lista">${r.yaEnviados.map((cl) => fila(cl, { extra: `<span class="pil ok">${cl.enviado?.via === 'app' ? `${esc(fecha(cl.enviado.cuando))}` : `Control: ${esc(cl.enviado?.cuando ?? 'enviado')}`}</span>` })).join('')}</ul>`
     : '<p class="vacio">Todavía no se ha enviado nada en esta campaña.</p>')}
+    ${r.noSeEnvia.length ? `<details class="sec plegada"><summary>No se envían por correo (${r.noSeEnvia.length})</summary>
+      <p class="ayuda">En el maestro de correos tienen NADA en EMAIL. La app no les envía nada.</p>
+      <ul class="lista">${r.noSeEnvia.map((cl) => fila(cl, { extra: '<span class="pil">Maestro: NADA</span>' })).join('')}</ul></details>` : ''}
     <footer class="pie">Carpetas: ${d.c.carpetas.map((x) => `<code>${esc(x)}</code>`).join(' · ')} · ${plural(d.datos.nFicheros, 'PDF', 'PDF')} · Registro: <code>${esc(d.c.registroEnvios)}</code></footer>`;
 }
 

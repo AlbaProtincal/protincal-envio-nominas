@@ -6,7 +6,7 @@
 // Regla de oro (RGPD): cada PDF se asigna al cliente por el NIF del DECLARANTE que figura dentro del PDF,
 // nunca por el nombre del fichero. Lo que no se lee con seguridad no se envía: se pregunta.
 
-import { lineas } from './dividir.js?v=mwujllld';
+import { lineas } from './dividir.js?v=mx4h6joh';
 
 export const RE_NIF = /\b([0-9]{8}[A-Z]|[XYZKLM][0-9]{7}[A-Z]|[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J])\b/;
 const RE_IMPORTE = /^-?\d{1,3}(?:\.\d{3})*,\d{2}$/;
@@ -325,7 +325,21 @@ const ORDEN = { INGRESO: 0, DEVOLVER: 1, COMPENSAR: 2, CERO: 3, SIN_ACTIVIDAD: 3
  * Asunto y texto del correo de un cliente. Si alguna línea no se puede redactar con seguridad
  * (pago sin domiciliar, complementaria, aplazamiento), el texto lleva [corchetes] para que se complete a mano.
  */
+/**
+ * Interpreta la columna NOMBRE SALUDO: "Laura" → Hola Laura; "(genérico: "Hola,", plural)" → Hola, en plural;
+ * "chicos" o "Ana y Luis" → plural. Vacío → Buenos días.
+ */
+export function interpretarSaludo(s) {
+  const t = String(s ?? '').trim();
+  if (!t) return { inicio: 'Buenos días,', plural: false };
+  if (t.startsWith('(')) return { inicio: 'Hola,', plural: /plural/i.test(t) };
+  const plural = /^(chic[oa]s|a tod[oa]s|equipo)$/i.test(t) || /\s(y|e)\s/i.test(t);
+  return { inicio: `Hola ${t},`, plural };
+}
+
 export function redactarCorreo({ saludo, decls, c }) {
+  const sal = interpretarSaludo(saludo);
+  const v = sal.plural ? { adjunto: 'Os adjunto', revisa: 'revisad', tienes: 'nos tenéis' } : { adjunto: 'Te adjunto', revisa: 'revisa', tienes: 'nos tienes' };
   const solo202 = decls.every((d) => d.modelo === '202');
   const asunto = solo202 ? 'Pago fraccionado Impuesto sobre Sociedades' : 'Declaraciones trimestrales';
   const ordenadas = [...decls].sort((a, b) => ORDEN[a.resultado] - ORDEN[b.resultado] || a.modelo.localeCompare(b.modelo));
@@ -349,9 +363,9 @@ export function redactarCorreo({ saludo, decls, c }) {
   }
 
   const intro = solo202
-    ? `Te adjunto el pago fraccionado del Impuesto sobre Sociedades del ${ORDINAL[c.p202]} periodo de ${c.anio}, ya presentado:`
-    : `Te adjunto las declaraciones del ${ORDINAL[c.trimestre]} trimestre de ${c.anio}, ya presentadas:`;
-  const partes = [saludo ? `Hola ${saludo},` : 'Buenos días,', intro, vinetas.map((v) => `• ${v}`).join('\n')];
+    ? `${v.adjunto} el pago fraccionado del Impuesto sobre Sociedades del ${ORDINAL[c.p202]} periodo de ${c.anio}, ya presentado:`
+    : `${v.adjunto} las declaraciones del ${ORDINAL[c.trimestre]} trimestre de ${c.anio}, ya presentadas:`;
+  const partes = [sal.inicio, intro, vinetas.map((x) => `• ${x}`).join('\n')];
   if (domiciliados.length && !detallePorLinea) {
     const total = domiciliados.reduce((s, d) => s + d.importe, 0);
     const d = domiciliados[0];
@@ -360,7 +374,7 @@ export function redactarCorreo({ saludo, decls, c }) {
       : `Se cargará el ${fechaLarga(d.fechaCargo)} en la cuenta ${ibanBonito(d.iban)}.`);
   }
   const hayCuenta = ordenadas.some((d) => d.iban && ['INGRESO', 'DEVOLVER'].includes(d.resultado));
-  partes.push(`${hayCuenta ? 'Por favor, revisa que la cuenta bancaria es correcta. ' : ''}Cualquier asunto, nos tienes a tu disposición.`);
+  partes.push(`${hayCuenta ? `Por favor, ${v.revisa} que la cuenta bancaria es correcta. ` : ''}Cualquier asunto, ${v.tienes} a ${sal.plural ? 'vuestra' : 'tu'} disposición.`);
   if (pendientesTexto.length && !vinetas.some((v) => v.includes('['))) partes.push('[Revisa el texto: ' + pendientesTexto.join('; ') + ']');
   return { asunto, texto: partes.join('\n\n'), pendientesTexto, totalCargo: domiciliados.reduce((s, d) => s + d.importe, 0) };
 }
@@ -371,7 +385,7 @@ export const textoIncompleto = (t) => /\[[^\]]*\]/.test(t);
 // ---- Pre-chequeo -----------------------------------------------------------------------
 
 export const ESTADO_D = {
-  LISTO: 'LISTO', ESPERANDO: 'ESPERANDO', YA_ENVIADO: 'YA_ENVIADO', INCIDENCIA: 'INCIDENCIA', MANUAL: 'POSIBLE_MANUAL',
+  LISTO: 'LISTO', ESPERANDO: 'ESPERANDO', YA_ENVIADO: 'YA_ENVIADO', INCIDENCIA: 'INCIDENCIA', MANUAL: 'POSIBLE_MANUAL', NO_SE_ENVIA: 'NO_SE_ENVIA',
 };
 
 const ASUNTO_DECL = /declaraci|impuesto|trimestr|pago fraccionado|modelo \d{3}|\b[1-4]t\b/i;
@@ -388,7 +402,7 @@ const ASUNTO_DECL = /declaraci|impuesto|trimestr|pago fraccionado|modelo \d{3}|\
  * @param {Map}    e.control        NIF → { estado, fechaEnvio } (Excel de control de la skill)
  * @param {Array}  e.enviadosOutlook [{ para, asunto, cuando }] desde el día 1 del mes de presentación
  */
-export function prechequeoDecl({ c, maestro, declaraciones = [], ilegibles = [], aplazamientos = [], anteriores = new Map(), enviosApp = {}, control = new Map(), enviadosOutlook = [] }) {
+export function prechequeoDecl({ c, maestro, declaraciones = [], ilegibles = [], aplazamientos = [], anteriores = new Map(), nombres = new Map(), enviosApp = {}, control = new Map(), enviadosOutlook = [] }) {
   const porNif = new Map();
   for (const d of declaraciones) {
     if (!porNif.has(d.nif)) porNif.set(d.nif, []);
@@ -396,14 +410,14 @@ export function prechequeoDecl({ c, maestro, declaraciones = [], ilegibles = [],
   }
   const nifs = new Set([...porNif.keys()]);
   // Quien presentó algo de esta campaña en el periodo anterior también debería aparecer ahora.
-  for (const [nif, mods] of anteriores) if ([...mods].some((m) => c.modelos.includes(m))) nifs.add(nif);
+  for (const [nif, mods] of anteriores) if (nif && [...mods].some((m) => c.modelos.includes(m))) nifs.add(nif);
 
   const clientes = [];
   for (const nif of nifs) {
     const decls = (porNif.get(nif) ?? []).map((d) => ({ ...d, fechaCargo: d.resultado === 'INGRESO' ? fechaCargo(d.modelo, c) : null }));
     const fila = maestro.get(nif) ?? null;
     const cli = {
-      nif, titular: fila?.titular || decls[0]?.titular || '', email: fila?.email ?? '', cc: fila?.cc ?? '',
+      nif, titular: fila?.titular || decls[0]?.titular || nombres.get(nif) || '', email: fila?.email ?? '', cc: fila?.cc ?? '',
       saludo: fila?.saludo ?? '', notasMaestro: fila?.notas ?? '', decls, avisos: [], faltan: [], esperados: [],
       estado: null, asunto: '', texto: '', reenvio: false, totalCargo: 0,
       adjuntos: decls.map((d) => d.fichero),
@@ -427,6 +441,13 @@ export function prechequeoDecl({ c, maestro, declaraciones = [], ilegibles = [],
     const presentados = new Set(decls.map((d) => d.modelo));
     cli.faltan = cli.esperados.filter((m) => !presentados.has(m));
 
+    // En el maestro con EMAIL = NADA (o NO ENVIAR): no se le envía por correo.
+    if (fila && /^(nada|no enviar|no se envia|no se envía)$/i.test(fila.email)) {
+      cli.estado = ESTADO_D.NO_SE_ENVIA;
+      if (decls.length) Object.assign(cli, redactarCorreo({ saludo: '', decls: cli.decls, c }));
+      continue;
+    }
+
     // Bloqueos.
     const problemas = [];
     const repetidos = [...presentados].filter((m) => decls.filter((d) => d.modelo === m).length > 1);
@@ -441,7 +462,7 @@ export function prechequeoDecl({ c, maestro, declaraciones = [], ilegibles = [],
     if (decls.length && !fila) problemas.push('No está en el maestro de correos: añádelo con su correo y vuelve a cargar');
     else if (decls.length && !emailValido(cli.email)) problemas.push(cli.email ? `Correo mal escrito: ${cli.email}` : 'Sin correo en el maestro');
     if (cli.cc && !cli.cc.split(/[;,]/).map((x) => x.trim()).filter(Boolean).every(emailValido)) problemas.push(`Copia (CC) mal escrita: ${cli.cc}`);
-    if (decls.length && !saludoValido(cli.saludo)) cli.avisos.push('Sin nombre para el saludo en el maestro: empieza por «Buenos días,»');
+    if (decls.length && !cli.saludo) cli.avisos.push('Sin nombre para el saludo en el maestro: empieza por «Buenos días,»');
 
     if (decls.length) Object.assign(cli, redactarCorreo({ saludo: saludoValido(cli.saludo) ? cli.saludo : '', decls: cli.decls, c }));
     // Aplazamientos: no se redacta nada sin que lo decida Alba.
@@ -497,6 +518,7 @@ export function prechequeoDecl({ c, maestro, declaraciones = [], ilegibles = [],
     yaEnviados: de(ESTADO_D.YA_ENVIADO),
     incidencias: de(ESTADO_D.INCIDENCIA),
     manuales: de(ESTADO_D.MANUAL),
+    noSeEnvia: de(ESTADO_D.NO_SE_ENVIA),
     ilegibles,
     aplazamientosSinCliente: aplazamientos.filter((a) => !a.nif || !nifs.has(a.nif)),
   };

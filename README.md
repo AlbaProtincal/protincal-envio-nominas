@@ -1,6 +1,7 @@
 # protincal-envio-nominas
 
-Aplicación interna de PROTINCAL para el envío mensual a cada cliente de su nómina + RNT + RLC.
+Aplicación interna de PROTINCAL para el envío mensual a cada cliente de su nómina + RNT + RLC y, en la pestaña
+**Declaraciones**, de sus declaraciones presentadas (trimestrales y 202).
 
 **En este repositorio va solo código. Nunca datos de clientes** (ni el maestro, ni PDF, ni listados de carpetas).
 Los documentos y el maestro viven en el OneDrive de PROTINCAL.
@@ -89,6 +90,35 @@ Con `TRABAJADOR` en la columna F (y `RECIBE` = `NOMINA`), el PDF se divide igual
 correo de su trabajador, que se toma de la hoja `Trabajadores` del maestro (empresa, nombre tal como sale en el
 fichero de la nómina, correo). El nombre tiene que coincidir exactamente; si aparece un trabajador que no está
 en la hoja, su nómina no se envía a nadie y la pantalla pide su correo.
+
+## Declaraciones
+
+Pestaña `#declaraciones`. Lee de OneDrive `PROTINCAL ASESORES/AGENCIA TRIBUTARIA/DECLARACIONES` y envía a cada cliente
+las declaraciones presentadas de la campaña. La descarga desde Quantum la sigue haciendo la skill
+`descarga-declaraciones-quantum`: la app empieza con los PDF ya guardados.
+
+- **Campañas**: enero 4T (año anterior), abril 1T + 202 1P, julio 2T, octubre 3T + 202 2P, diciembre 202 3P.
+  Carpetas `{AAAA}/{T}T/` (recorridas con sus subcarpetas) e `{AAAA}/IMPUESTO SOBRE SOCIEDADES/{n}P 202 {AAAA}/`.
+- **Emparejamiento**: por el NIF del declarante que figura dentro del PDF (no el del presentador ni el nombre del
+  fichero) contra `MAESTRO emails declaraciones.xlsx` (NIF, EMAIL, CC, NOMBRE SALUDO, MODELOS ESPERADOS). `NADA` en
+  EMAIL = no se le envía.
+- **Del PDF** (`src/declaraciones.js`, pdf.js): modelo, ejercicio, periodo, resultado (a ingresar, a compensar, a
+  devolver, cero, sin actividad, informativo), importe, IBAN y forma de pago (domiciliación, NRC, efectivo).
+  Probado con los 232 PDF del 3T 2026 y los 23 del 202 2P: los totales cuadran con el control de octubre.
+- **Listo** cuando tiene todos los modelos esperados (maestro o, si no los tiene, los del periodo anterior según
+  `REGISTRO DESCARGAS QUANTUM.csv`). Si no, **esperando**.
+- **Ya enviado**: consta en `ENVIOS APP {campaña}.json` (lo escribe la app tras cada envío) o como ENVIADO en el
+  control de la skill. Si en Enviados hay un correo de declaraciones a su dirección este mes, se pregunta.
+  Si un PDF cambia después del envío, se propone reenviar.
+- **Bloquea**: dos PDF del mismo modelo, periodo o ejercicio que no es de la campaña, NIF fuera del maestro, correo
+  mal escrito, domiciliado sin cuenta legible.
+- **Texto**: el de la skill, con viñetas por modelo, fecha de cargo (último día del plazo, corrido al siguiente
+  hábil) y cuenta. Pagos no domiciliados, complementarias y aplazamientos dejan [corchetes] que hay que completar
+  editando el texto antes de poder enviar.
+- Con `?prueba` en la dirección los correos van al buzón de la sesión y no se apuntan como enviados.
+
+Ensayo con datos reales, fuera del repositorio: `node herramientas/ensayo-declaraciones.mjs <maestro.json> <registro.csv> 3P-2026 <carpeta>`
+y `node herramientas/prueba-declaraciones.mjs <carpeta>`.
 
 ## Pruebas
 

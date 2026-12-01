@@ -156,3 +156,17 @@ test('formato de importes y cuentas', () => {
   assert.equal(euros(1245.3), '1.245,30 €');
   assert.equal(ibanBonito('ES0900811543830001487057'), 'ES09 0081 1543 8300 0148 7057');
 });
+
+test('saludo genérico, en plural y NADA en el maestro', async () => {
+  const { interpretarSaludo } = await import('../src/declaraciones.js');
+  assert.deepEqual(interpretarSaludo('(genérico: "Hola,", plural)'), { inicio: 'Hola,', plural: true });
+  assert.deepEqual(interpretarSaludo('chicos'), { inicio: 'Hola chicos,', plural: true });
+  assert.deepEqual(interpretarSaludo('Laura'), { inicio: 'Hola Laura,', plural: false });
+  const r = redactarCorreo({ saludo: 'chicos', decls: [{ modelo: '202', resultado: 'INGRESO', importe: 10, iban: 'ES0000000000000000000001', pago: 'DOMICILIACION', fechaCargo: '2026-12-21' }], c: c3p });
+  assert.match(r.texto, /^Hola chicos,\n\nOs adjunto/);
+  assert.match(r.texto, /revisad que la cuenta bancaria es correcta\. Cualquier asunto, nos tenéis a vuestra disposición\.$/);
+  const m = leerMaestroDecl([['NIF', 'EMAIL'], ['B12345678', 'NADA']]).filas;
+  const x = prechequeoDecl({ c: c3p, maestro: m, declaraciones: [decl('B12345678')] });
+  assert.equal(x.noSeEnvia.length, 1);
+  assert.equal(x.listos.length, 0);
+});
