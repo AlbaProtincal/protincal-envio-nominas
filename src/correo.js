@@ -29,7 +29,14 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
  */
 export function cuerpoHtml(texto, srcLogo = `cid:${CID_LOGO}`) {
   const base = 'font-family:Aptos,Calibri,Arial,sans-serif;font-size:12pt;color:#000000;margin:0 0 12pt 0;';
-  const parrafos = String(texto).split(/\n{2,}/).map((p) => `<p style="${base}">${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+  // Un bloque cuyas líneas empiezan todas por "• " se convierte en una lista con viñetas.
+  const parrafos = String(texto).split(/\n{2,}/).map((p) => {
+    const ls = p.split('\n');
+    if (ls.every((l) => l.startsWith('• '))) {
+      return `<ul style="${base}padding-left:24pt;">${ls.map((l) => `<li style="margin:0 0 4pt 0;">${esc(l.slice(2))}</li>`).join('')}</ul>`;
+    }
+    return `<p style="${base}">${esc(p).replace(/\n/g, '<br>')}</p>`;
+  }).join('');
   return `<div>${parrafos}` +
     `<p style="${base}margin-bottom:6pt;">${FIRMA.map(esc).join('<br>')}</p>` +
     `<p style="margin:0 0 12pt 0;"><img src="${esc(srcLogo)}" alt="PROTINCAL Asesores" width="210" style="width:210px;height:auto;border:0;"></p>` +

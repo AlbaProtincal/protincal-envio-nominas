@@ -388,7 +388,7 @@ const ASUNTO_DECL = /declaraci|impuesto|trimestr|pago fraccionado|modelo \d{3}|\
  * @param {Map}    e.control        NIF → { estado, fechaEnvio } (Excel de control de la skill)
  * @param {Array}  e.enviadosOutlook [{ para, asunto, cuando }] desde el día 1 del mes de presentación
  */
-export function prechequeoDecl({ c, maestro, declaraciones = [], ilegibles = [], anteriores = new Map(), enviosApp = {}, control = new Map(), enviadosOutlook = [] }) {
+export function prechequeoDecl({ c, maestro, declaraciones = [], ilegibles = [], aplazamientos = [], anteriores = new Map(), enviosApp = {}, control = new Map(), enviadosOutlook = [] }) {
   const porNif = new Map();
   for (const d of declaraciones) {
     if (!porNif.has(d.nif)) porNif.set(d.nif, []);
@@ -444,6 +444,12 @@ export function prechequeoDecl({ c, maestro, declaraciones = [], ilegibles = [],
     if (decls.length && !saludoValido(cli.saludo)) cli.avisos.push('Sin nombre para el saludo en el maestro: empieza por «Buenos días,»');
 
     if (decls.length) Object.assign(cli, redactarCorreo({ saludo: saludoValido(cli.saludo) ? cli.saludo : '', decls: cli.decls, c }));
+    // Aplazamientos: no se redacta nada sin que lo decida Alba.
+    cli.aplazamientos = aplazamientos.filter((a) => a.nif === nif).map((a) => a.fichero);
+    if (decls.length && cli.aplazamientos.length) {
+      cli.avisos.push(`Tiene documentos de aplazamiento: ${cli.aplazamientos.map((f) => f.nombre).join(', ')}`);
+      cli.texto += `\n\n[Hay ${cli.aplazamientos.length === 1 ? 'un documento' : 'documentos'} de aplazamiento en la carpeta: escribe qué decir del aplazamiento o borra esta línea]`;
+    }
 
     // ¿Ya enviado?
     const app = enviosApp[nif];
@@ -492,6 +498,7 @@ export function prechequeoDecl({ c, maestro, declaraciones = [], ilegibles = [],
     incidencias: de(ESTADO_D.INCIDENCIA),
     manuales: de(ESTADO_D.MANUAL),
     ilegibles,
+    aplazamientosSinCliente: aplazamientos.filter((a) => !a.nif || !nifs.has(a.nif)),
   };
 }
 

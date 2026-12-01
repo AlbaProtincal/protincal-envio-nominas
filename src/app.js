@@ -7,6 +7,7 @@ import { cuerpoHtml, CID_LOGO } from './correo.js?v=mwujllld';
 import * as graph from './graph.js?v=mwujllld';
 import { cargarMes, prepararSS, ejecutarSS, prepararDivision, ejecutarDivision, cargarContabilidad, guardarMarca, cargarEntregas, guardarEntrega } from './datos.js?v=mwujllld';
 import { tablero, marcar, leerControl, estadoVacio, textoPaso, formatoEuros, PASO } from './contabilidad.js?v=mwujllld';
+import * as decl from './vista-declaraciones.js?v=mwujllld';
 
 const estado = {
   mes: demo.mes, anio: demo.anio,
@@ -25,7 +26,7 @@ const estado = {
   // División de los seguros sociales conjuntos: null | { prep } | { error }
   ss: null,
   div: null, // división de una nómina en curso: { id, prep } o { id, error }
-  vista: 'envio', // 'envio' | 'contabilidad'
+  vista: location.hash === '#declaraciones' ? 'declaraciones' : 'envio', // 'envio' | 'contabilidad' | 'declaraciones'
   conta: null, // datos del tablero de contabilidad del mes: { costes, control, cuadre, guardado } o { error }
   contaCargando: false,
   contaAbiertos: new Set(),
@@ -296,28 +297,31 @@ async function accionSS(accion) {
 
 function cabeceraHtml(ss) {
   const real = estado.modo === 'real';
+  const enDecl = estado.vista === 'declaraciones';
+  const td = enDecl ? decl.titulo() : null;
   const anios = [estado.anio - 1, estado.anio, estado.anio + 1];
   const sesion = real
     ? `<div class="sesion"><span class="tenue">${esc(estado.usuario?.correo ?? '')}</span>
-        <label class="oculto" for="sel-mes">Mes</label>
+        ${enDecl ? decl.controlesSesion() : `<label class="oculto" for="sel-mes">Mes</label>
         <select id="sel-mes">${MESES.map((m, i) => `<option value="${i + 1}" ${i + 1 === estado.mes ? 'selected' : ''}>${m[0]}${m.slice(1).toLowerCase()}</option>`).join('')}</select>
         <label class="oculto" for="sel-anio">Año</label>
         <select id="sel-anio">${anios.map((a) => `<option ${a === estado.anio ? 'selected' : ''}>${a}</option>`).join('')}</select>
-        <button class="b" data-accion="cargar">Cargar mes</button>
+        <button class="b" data-accion="cargar">Cargar mes</button>`}
         <button class="b" data-accion="salir">Cerrar sesión</button></div>`
     : `<div class="sesion"><button class="b prim" data-accion="entrar" ${estado.sesionDisponible ? '' : 'disabled'}>Iniciar sesión con Microsoft</button></div>`;
   const cabecera = `
     <header class="top">
-      <div><p class="marca">PROTINCAL · Laboral</p><h1>${estado.vista === 'contabilidad' ? 'Contabilidad de nóminas' : 'Envío de nóminas'}</h1></div>
-      <div class="periodo"><span class="mes">${MESES[estado.mes - 1]} ${estado.anio}</span>
-        <span class="tenue">${estado.vista === 'contabilidad' ? 'Costes del mes · cuadre con el RLC del mismo mes' : `Seguros sociales de ${dosCifras(ss.mes)}/${ss.anio}`}</span></div>
+      <div><p class="marca">${enDecl ? td.marca : 'PROTINCAL · Laboral'}</p><h1>${enDecl ? td.h1 : estado.vista === 'contabilidad' ? 'Contabilidad de nóminas' : 'Envío de nóminas'}</h1></div>
+      <div class="periodo">${enDecl ? `<span class="mes">${esc(td.sub)}</span>` : `<span class="mes">${MESES[estado.mes - 1]} ${estado.anio}</span>
+        <span class="tenue">${estado.vista === 'contabilidad' ? 'Costes del mes · cuadre con el RLC del mismo mes' : `Seguros sociales de ${dosCifras(ss.mes)}/${ss.anio}`}</span>`}</div>
     </header>
     ${sesion}
     <nav class="pestanas" aria-label="Secciones">
       <button class="pest" data-accion="vista" data-id="envio" aria-current="${estado.vista === 'envio' ? 'page' : 'false'}">Envío</button>
       <button class="pest" data-accion="vista" data-id="contabilidad" aria-current="${estado.vista === 'contabilidad' ? 'page' : 'false'}">Contabilidad</button>
+      <button class="pest" data-accion="vista" data-id="declaraciones" aria-current="${enDecl ? 'page' : 'false'}">Declaraciones</button>
     </nav>
-    ${real
+    ${enDecl ? '' : real
       ? '<p class="demo" role="note">Lee tus carpetas y tu correo. Envía las nóminas, divide los seguros sociales y las nóminas y guarda las marcas de contabilidad, siempre cuando tú lo confirmas. Todavía no modifica el maestro.</p>'
       : '<p class="demo" role="note">Demostración con datos inventados. Inicia sesión para ver tus carpetas reales.</p>'}
     ${estado.errorCarga ? `<p class="error" role="alert">${esc(estado.errorCarga)}</p>` : ''}
@@ -467,6 +471,10 @@ function alertaConta(texto) { estado.avisosCarga = [texto]; }
 
 function dibujarContenido() {
   if (estado.vista === 'contabilidad') { dibujarContabilidad(); return; }
+  if (estado.vista === 'declaraciones') {
+    document.getElementById('app').innerHTML = `${cabeceraHtml(null)}${decl.html()}`;
+    return;
+  }
   const { r, erroresMaestro } = calcular();
   const seleccion = r.listos.filter((c) => !estado.excluidos.has(c.id));
   const porDividir = r.clientes.filter((c) => c.porDividir && c.estado === 'PENDIENTE');
@@ -655,6 +663,8 @@ async function cargar(mes, anio, { probarAnterior = false } = {}) {
   dibujar();
 }
 
+decl.configurar({ dibujar: () => dibujar(), usuario: () => (estado.modo === 'real' ? estado.usuario : null) });
+
 async function arrancar() {
   dibujar();
   try {
@@ -662,6 +672,7 @@ async function arrancar() {
     estado.sesionDisponible = true;
     if (usuario) {
       estado.modo = 'real'; estado.usuario = usuario;
+      if (estado.vista === 'declaraciones') { decl.cargar(); return; }
       const hoy = new Date();
       await cargar(hoy.getMonth() + 1, hoy.getFullYear(), { probarAnterior: true });
       return;
@@ -669,6 +680,7 @@ async function arrancar() {
   } catch (e) {
     estado.errorCarga = `Inicio de sesión no disponible: ${e.message}`;
   }
+  if (estado.vista === 'declaraciones') { decl.cargar(); return; }
   dibujar();
 }
 
@@ -683,7 +695,13 @@ document.addEventListener('click', (ev) => {
   const { accion, id } = el.dataset;
   if (accion && accion.startsWith('ss-')) { accionSS(accion); return; }
   if (accion && accion.startsWith('div-')) { accionDivision(accion, id); return; }
-  if (accion === 'vista') { estado.vista = id; estado.aviso = null; dibujar(); window.scrollTo(0, 0); return; }
+  if (accion && accion.startsWith('decl-')) { decl.accion(accion, el); return; }
+  if (accion === 'vista') {
+    estado.vista = id; estado.aviso = null;
+    history.replaceState(null, '', id === 'declaraciones' ? '#declaraciones' : location.pathname + location.search);
+    if (id === 'declaraciones' && !decl.cargado()) decl.cargar(); else dibujar();
+    window.scrollTo(0, 0); return;
+  }
   if (accion && accion.startsWith('conta-')) { accionConta(accion, id, el.dataset.que); return; }
   if (accion === 'entrar') { graph.entrar(); return; }
   if (accion === 'salir') { graph.salir(); return; }
@@ -726,6 +744,7 @@ document.addEventListener('click', (ev) => {
 });
 
 document.addEventListener('submit', (ev) => {
+  if (decl.enviarFormulario(ev.target)) { ev.preventDefault(); return; }
   if (estado.modo === 'real') { ev.preventDefault(); return; }
   const ft = ev.target.closest('form[data-accion="alta-trabajador"]');
   if (ft) {

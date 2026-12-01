@@ -70,10 +70,26 @@ export async function carpetaBase() {
   return { drive: real.parentReference.driveId, id: real.id };
 }
 
+/**
+ * Localiza una carpeta por su ruta desde la raíz de OneDrive. Si el primer tramo es un acceso directo
+ * a una carpeta compartida, sigue el enlace y recorre el resto dentro de esa unidad.
+ */
+export async function carpetaPorRuta(rutaCompleta) {
+  const [primero, ...resto] = rutaCompleta.split('/');
+  const it = await pedir(`/me/drive/root:/${ruta(primero)}`);
+  const real = it.remoteItem ?? it;
+  const base = { drive: real.parentReference.driveId, id: real.id };
+  if (!resto.length) return base;
+  const sub = await pedir(`/drives/${base.drive}/items/${base.id}:/${ruta(resto.join('/'))}`);
+  return { drive: base.drive, id: sub.id };
+}
+
 /** Ficheros y carpetas de una ruta dentro de la carpeta base. Devuelve null si la ruta no existe. */
 export async function listar(base, subruta) {
   const elementos = [];
-  let url = `/drives/${base.drive}/items/${base.id}:/${ruta(subruta)}:/children?$top=200`;
+  let url = subruta
+    ? `/drives/${base.drive}/items/${base.id}:/${ruta(subruta)}:/children?$top=200`
+    : `/drives/${base.drive}/items/${base.id}/children?$top=200`;
   try {
     while (url) {
       const pag = await pedir(url);
@@ -206,7 +222,7 @@ export const MAX_TOTAL = 2.8 * 1024 * 1024;
  * y lo guarda en Enviados. El logo de la firma va como adjunto en línea.
  * @param {{ para: string, asunto: string, html: string, adjuntos: Array<{nombre, bytes}>, logo?: {bytes, cid} }} c
  */
-export async function enviarCorreo({ para, asunto, html, adjuntos, logo }) {
+export async function enviarCorreo({ para, cc = [], asunto, html, adjuntos, logo }) {
   const total = adjuntos.reduce((n, a) => n + a.bytes.length, 0) + (logo?.bytes.length ?? 0);
   if (total > MAX_TOTAL) throw new Error(`Los adjuntos pesan ${(total / 1048576).toFixed(1)} MB, más de lo que admite el envío automático: envíalo a mano`);
   const fichero = (nombre, tipo, bytes, extra = {}) => ({ '@odata.type': '#microsoft.graph.fileAttachment', name: nombre, contentType: tipo, contentBytes: base64(bytes), ...extra });
@@ -215,6 +231,7 @@ export async function enviarCorreo({ para, asunto, html, adjuntos, logo }) {
       subject: asunto,
       body: { contentType: 'HTML', content: html },
       toRecipients: [{ emailAddress: { address: para } }],
+      ccRecipients: cc.map((address) => ({ emailAddress: { address } })),
       attachments: [
         ...(logo ? [fichero('logo-protincal.jpg', 'image/jpeg', logo.bytes, { isInline: true, contentId: logo.cid })] : []),
         ...adjuntos.map((a) => fichero(a.nombre, 'application/pdf', a.bytes)),
