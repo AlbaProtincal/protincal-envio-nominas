@@ -20,13 +20,14 @@ for (const dir of process.argv.slice(2)) {
   for (const p of pdfs(dir)) {
     let r;
     try {
-      const doc = await pdfjs.getDocument({ data: new Uint8Array(readFileSync(p)), verbosity: 0 }).promise;
+      const tarea = pdfjs.getDocument({ data: new Uint8Array(readFileSync(p)), verbosity: 0 });
+      const doc = await tarea.promise;
       const paginas = [];
       for (let n = 1; n <= doc.numPages; n++) {
         const c = await (await doc.getPage(n)).getTextContent();
         paginas.push(c.items.map((it) => ({ str: it.str, x: it.transform[4], y: it.transform[5] })));
       }
-      await doc.destroy();
+      await tarea.destroy();
       r = analizarDeclaracion(lineasDePaginas(paginas));
     } catch (e) { r = { ok: false, error: `No se abre: ${e.message}` }; }
     console.log([p.split('/').slice(-2).join('/'), r.ok, r.modelo, r.nif, r.titular, r.ejercicio, r.periodo, r.resultado, r.importe, r.iban, r.pago, r.nrc, r.complementaria, r.error]

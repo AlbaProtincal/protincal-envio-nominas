@@ -171,7 +171,14 @@ export function analizarDeclaracion(pags) {
   const texto = form.join('\n');
 
   const modelo = (todo.join('\n').match(/Modelo\s+(\d{3})\b/) ?? [])[1] ?? null;
-  if (!modelo) return { ok: false, error: 'No encuentro el número de modelo' };
+  if (!modelo) {
+    // Solicitudes y concesiones de aplazamiento: no son una autoliquidación; se identifican para avisar.
+    if (/aplazamiento|fraccionamiento/i.test(todo.join(' '))) {
+      const nifs = todo.join(' ').match(new RegExp(RE_NIF.source, 'g')) ?? [];
+      return { ok: false, tipo: 'APLAZAMIENTO', nif: nifs.find((n) => n !== 'B84860295') ?? null, error: 'Documento de aplazamiento, no es una autoliquidación' };
+    }
+    return { ok: false, error: 'No encuentro el número de modelo' };
+  }
 
   const ejercicio = (texto.match(/Ejercicio[^0-9\n]{0,80}?(20\d{2})\b/) ?? [])[1] ?? null;
   const periodo = (texto.match(/Per[íi]odo[^A-Z0-9\n]{0,80}?\b([1-4]T|[1-3]P|0A|0[1-9]|1[0-2])\b/) ?? [])[1] ?? null;
@@ -189,7 +196,8 @@ export function analizarDeclaracion(pags) {
   }
   if (!nif) return { ok: false, modelo, error: 'No encuentro el NIF del declarante' };
 
-  const marcada = (re) => form.some((l) => new RegExp(`^X\\s*${re.source}`, 'i').test(l));
+  // Casilla marcada: "X Declaración negativa" o "(5) X Autoliquidación negativa".
+  const marcada = (re) => form.some((l) => new RegExp(`(?:^|\\s)X\\s*${re.source}`, 'i').test(l));
   const negativa = marcada(/(Declaraci[óo]n |Autoliquidaci[óo]n )?negativa\b/);
   const sinActividad = marcada(/Sin actividad\b/);
   const complementaria = form.some((l) => /^X\b.*complementaria/i.test(l));
@@ -222,7 +230,7 @@ export function analizarDeclaracion(pags) {
   form.forEach((l, i) => { const m = l.match(RE_IBAN); if (m) ibanes.push({ i, iban: m[0].replace(/\s/g, '') }); });
   const ibanCerca = (desde) => (ibanes.find((x) => x.i >= desde) ?? ibanes[0] ?? {}).iban ?? null;
 
-  const nrc = (texto.match(/NRC:\s*([A-Z0-9]{10,})/) ?? [])[1] ?? null;
+  const nrc = (todo.join('\n').match(/NRC:\s*([A-Z0-9]{10,})/) ?? [])[1] ?? null;
   let forma = null;
   const iForma = form.findIndex((l) => /Forma de pago/i.test(l));
   if (iForma >= 0) {
