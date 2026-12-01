@@ -3,10 +3,10 @@
 import {
   prechequeoDecl, campanaPorDefecto, campanasElegibles, campana, euros, ibanBonito, fechaLarga, textoIncompleto,
   NOMBRE_MODELO, leerMaestroDecl, emailValido,
-} from './declaraciones.js?v=mx4hnosh';
-import { cargarCampana, descargarAdjuntos, registrarEnvio } from './datos-declaraciones.js?v=mx4hnosh';
-import { cuerpoHtml, CID_LOGO } from './correo.js?v=mx4hnosh';
-import * as graph from './graph.js?v=mx4hnosh';
+} from './declaraciones.js?v=mx4hpg4o';
+import { cargarCampana, descargarAdjuntos, registrarEnvio } from './datos-declaraciones.js?v=mx4hpg4o';
+import { cuerpoHtml, CID_LOGO } from './correo.js?v=mx4hpg4o';
+import * as graph from './graph.js?v=mx4hpg4o';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const kb = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.round(b / 1024)} KB`);
@@ -31,7 +31,6 @@ const d = {
   confirmando: false,
   enviando: false,
   informe: null,
-  prueba: new URLSearchParams(location.search).has('prueba'),
 };
 
 let ctx = { dibujar: () => {}, usuario: () => null };
@@ -172,7 +171,7 @@ function seccion(id, tituloS, cuenta, cuerpo, { tono = '', ayuda = '' } = {}) {
 export function html() {
   if (d.cargando) return `<p class="cargando" role="status">${esc(d.cargando)}</p>`;
   const avisoModo = d.modo === 'real'
-    ? `<p class="demo" role="note">Lee las declaraciones presentadas de la campaña desde OneDrive y las envía desde tu buzón cuando lo confirmas. La descarga desde Quantum la sigue haciendo la skill.${d.prueba ? ' <strong>Modo prueba:</strong> los correos te llegan a ti.' : ''}</p>`
+    ? `<p class="demo" role="note">Lee las declaraciones presentadas de la campaña desde OneDrive y las envía desde tu buzón cuando lo confirmas. La descarga desde Quantum la sigue haciendo la skill.</p>`
     : '<p class="demo" role="note">Demostración con datos inventados. Inicia sesión para ver las declaraciones reales.</p>';
   if (d.error) return `${avisoModo}<p class="error" role="alert">${esc(d.error)}</p>`;
   const r = calcular();
@@ -212,9 +211,8 @@ export function html() {
         <span class="tenue">${esc(cl.asunto)} · ${plural(cl.adjuntos.length, 'adjunto', 'adjuntos')} · ${kb(cl.bytes)}${cl.totalCargo ? ` · cargo ${esc(euros(cl.totalCargo))}` : ''}</span></li>`).join('')}</ol>
       ${sel.map((cl, i) => `<details ${i === 0 ? 'open' : ''}><summary class="eti">Correo a ${esc(cl.titular)}</summary><div class="vista">${cuerpoHtml(cl.texto, 'assets/logo-firma.jpg')}</div></details>`).join('')}
       <p class="tenue">Total: ${kb(total)}. Tras enviar, cada correo se apunta en el registro de la campaña y se comprueba en Enviados.</p>
-      ${d.modo === 'real' && d.prueba ? `<p class="prueba"><strong>Modo prueba:</strong> todos los correos llegan a ${esc(ctx.usuario()?.correo ?? 'tu buzón')}, con el destinatario real en el asunto, y no se apuntan como enviados.</p>` : ''}
-      <div class="botones"><button class="b prim ${d.modo === 'real' && !d.prueba ? 'peligro' : ''}" data-accion="decl-enviar" ${d.enviando ? 'disabled' : ''}>${
-  d.modo !== 'real' ? `Enviar ${plural(sel.length, 'correo', 'correos')}` : d.prueba ? `Enviar ${plural(sel.length, 'correo', 'correos')} de prueba a mi buzón` : `Enviar ${plural(sel.length, 'correo', 'correos')} a los clientes`}</button>
+      <div class="botones"><button class="b prim ${d.modo === 'real' ? 'peligro' : ''}" data-accion="decl-enviar" ${d.enviando ? 'disabled' : ''}>${
+  d.modo !== 'real' ? `Enviar ${plural(sel.length, 'correo', 'correos')}` : `Enviar ${plural(sel.length, 'correo', 'correos')} a los clientes`}</button>
       <button class="b" data-accion="decl-volver" ${d.enviando ? 'disabled' : ''}>Volver</button></div></div>`;
   } else {
     const env = enviables(r);
@@ -261,14 +259,12 @@ async function enviar() {
     ctx.dibujar(); return;
   }
   const yo = ctx.usuario()?.correo;
-  const prueba = d.prueba;
-  if (prueba && !yo) { d.aviso = 'No sé cuál es tu buzón: vuelve a iniciar sesión.'; ctx.dibujar(); return; }
   d.enviando = true; d.informe = []; d.aviso = null;
   const desde = new Date(Date.now() - 5 * 60000).toISOString();
   const logo = { bytes: new Uint8Array(await (await fetch('assets/logo-firma.jpg')).arrayBuffer()), cid: CID_LOGO };
   const salidos = [];
   for (const [i, cl] of sel.entries()) {
-    d.cargando = `${prueba ? 'Prueba: e' : 'E'}nviando ${i + 1} de ${sel.length}: ${cl.titular}…`; ctx.dibujar();
+    d.cargando = `Enviando ${i + 1} de ${sel.length}: ${cl.titular}…`; ctx.dibujar();
     const fila2 = { nif: cl.nif, titular: cl.titular, email: cl.email, ok: false, detalle: '' };
     d.informe.push(fila2);
     try {
@@ -276,15 +272,15 @@ async function enviar() {
       if (!emailValido(cl.email)) throw new Error('Correo no válido');
       const adjuntos = await descargarAdjuntos(cl.adjuntos);
       for (const a of adjuntos) if (new TextDecoder().decode(a.bytes.slice(0, 5)) !== '%PDF-') throw new Error(`${a.nombre} no es un PDF válido`);
-      const cc = prueba ? [] : cl.cc.split(/[;,]/).map((x) => x.trim()).filter(Boolean);
-      const asunto = prueba ? `[PRUEBA para ${cl.email}${cc.length ? ` CC ${cc.join(', ')}` : ''}] ${cl.asunto}` : cl.asunto;
-      const para = prueba ? yo : cl.email;
+      const cc = cl.cc.split(/[;,]/).map((x) => x.trim()).filter(Boolean);
+      const asunto = cl.asunto;
+      const para = cl.email;
       await graph.enviarCorreo({ para, cc, asunto, html: cuerpoHtml(cl.texto), adjuntos, logo });
       const nombres = adjuntos.map((a) => a.nombre);
       salidos.push({ cl, asunto, para, nombres, fila: fila2 });
       fila2.ok = true;
       fila2.detalle = `${plural(nombres.length, 'adjunto', 'adjuntos')}; comprobando en Enviados…`;
-      if (!prueba) {
+      {
         try {
           d.datos.enviosApp = await registrarEnvio(d.c, cl.nif, {
             cuando: new Date().toISOString(), quien: yo ?? '', para: cl.email, cc: cl.cc, asunto: cl.asunto,
@@ -317,7 +313,7 @@ async function enviar() {
   }
   d.enviando = false; d.confirmando = false; d.cargando = null;
   const bien = d.informe.filter((x) => x.ok).length;
-  if (!d.aviso) d.aviso = prueba ? `Prueba terminada: ${plural(bien, 'correo', 'correos')} en tu buzón. A los clientes no les ha llegado nada.` : `${plural(bien, 'correo enviado', 'correos enviados')} a los clientes.`;
+  if (!d.aviso) d.aviso = `${plural(bien, 'correo enviado', 'correos enviados')} a los clientes.`;
   ctx.dibujar();
 }
 

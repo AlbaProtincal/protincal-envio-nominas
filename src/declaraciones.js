@@ -6,7 +6,7 @@
 // Regla de oro (RGPD): cada PDF se asigna al cliente por el NIF del DECLARANTE que figura dentro del PDF,
 // nunca por el nombre del fichero. Lo que no se lee con seguridad no se envía: se pregunta.
 
-import { lineas } from './dividir.js?v=mx4hnosh';
+import { lineas } from './dividir.js?v=mx4hpg4o';
 
 export const RE_NIF = /\b([0-9]{8}[A-Z]|[XYZKLM][0-9]{7}[A-Z]|[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J])\b/;
 const RE_IMPORTE = /^-?\d{1,3}(?:\.\d{3})*,\d{2}$/;

@@ -115,7 +115,6 @@ las declaraciones presentadas de la campaña. La descarga desde Quantum la sigue
 - **Texto**: el de la skill, con viñetas por modelo, fecha de cargo (último día del plazo, corrido al siguiente
   hábil) y cuenta. Pagos no domiciliados, complementarias y aplazamientos dejan [corchetes] que hay que completar
   editando el texto antes de poder enviar.
-- Con `?prueba` en la dirección los correos van al buzón de la sesión y no se apuntan como enviados.
 
 Ensayo con datos reales, fuera del repositorio: `node herramientas/ensayo-declaraciones.mjs <maestro.json> <registro.csv> 3P-2026 <carpeta>`
 y `node herramientas/prueba-declaraciones.mjs <carpeta>`.
