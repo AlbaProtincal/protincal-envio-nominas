@@ -3,10 +3,10 @@
 import {
   prechequeoDecl, campanaPorDefecto, campanasElegibles, campana, euros, ibanBonito, fechaLarga, textoIncompleto,
   NOMBRE_MODELO, leerMaestroDecl, emailValido,
-} from './declaraciones.js?v=mx4hpg4o';
-import { cargarCampana, descargarAdjuntos, registrarEnvio } from './datos-declaraciones.js?v=mx4hpg4o';
-import { cuerpoHtml, CID_LOGO } from './correo.js?v=mx4hpg4o';
-import * as graph from './graph.js?v=mx4hpg4o';
+} from './declaraciones.js?v=my8fzu6x';
+import { cargarCampana, descargarAdjuntos, registrarEnvio } from './datos-declaraciones.js?v=my8fzu6x';
+import { cuerpoHtml, CID_LOGO } from './correo.js?v=my8fzu6x';
+import * as graph from './graph.js?v=my8fzu6x';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const kb = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.round(b / 1024)} KB`);

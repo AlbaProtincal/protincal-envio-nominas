@@ -1,13 +1,13 @@
 // Pantalla del pre-chequeo. Dibuja lo que decide el motor; no decide nada por su cuenta.
 // De momento trabaja con datos de demostración: la lectura de OneDrive y el envío real
 // se conectan cuando la app esté registrada en Microsoft 365.
-import { leerMaestro, prechequeo, MESES, dosCifras } from './motor.js?v=mx4hpg4o';
-import { demo } from './demo.js?v=mx4hpg4o';
-import { cuerpoHtml, CID_LOGO } from './correo.js?v=mx4hpg4o';
-import * as graph from './graph.js?v=mx4hpg4o';
-import { cargarMes, prepararSS, ejecutarSS, prepararDivision, ejecutarDivision, cargarContabilidad, guardarMarca, cargarEntregas, guardarEntrega } from './datos.js?v=mx4hpg4o';
-import { tablero, marcar, leerControl, estadoVacio, textoPaso, formatoEuros, PASO } from './contabilidad.js?v=mx4hpg4o';
-import * as decl from './vista-declaraciones.js?v=mx4hpg4o';
+import { leerMaestro, prechequeo, MESES, dosCifras } from './motor.js?v=my8fzu6x';
+import { demo } from './demo.js?v=my8fzu6x';
+import { cuerpoHtml, CID_LOGO } from './correo.js?v=my8fzu6x';
+import * as graph from './graph.js?v=my8fzu6x';
+import { cargarMes, prepararSS, ejecutarSS, prepararDivision, ejecutarDivision, cargarContabilidad, guardarMarca, cargarEntregas, guardarEntrega } from './datos.js?v=my8fzu6x';
+import { tablero, marcar, leerControl, estadoVacio, textoPaso, formatoEuros, PASO } from './contabilidad.js?v=my8fzu6x';
+import * as decl from './vista-declaraciones.js?v=my8fzu6x';
 
 const estado = {
   mes: demo.mes, anio: demo.anio,
@@ -67,6 +67,7 @@ function pildoras(c) {
   if (c.cuenta.nominas) p.push(`<span class="pil">${plural(c.cuenta.nominas, 'nómina', 'nóminas')}</span>`);
   if (c.cuenta.rnt) p.push(`<span class="pil">${c.cuenta.rnt} RNT</span>`);
   if (c.cuenta.rlc) p.push(`<span class="pil">${c.cuenta.rlc} RLC</span>`);
+  if (c.cuenta.costes) p.push('<span class="pil">Costes (Excel)</span>');
   return p.join('');
 }
 
@@ -76,7 +77,7 @@ function filaCliente(c, { marcar = false, extra = '' } = {}) {
     <div class="detalle">
       ${c.asunto ? `<p class="linea"><span class="eti">Asunto</span> ${esc(c.asunto)}</p>` : ''}
       ${c.texto && c.adjuntos.length ? `<p class="linea"><span class="eti">Texto</span> ${esc(c.texto.replace(/\n+/g, ' '))}</p>` : ''}
-      ${c.adjuntos.length ? `<ul class="ficheros">${c.adjuntos.map((a) => `<li><span class="eti">${esc(a.carpeta)}</span> <code>${esc(a.ruta)}</code> <span class="tenue">${kb(a.bytes)}</span></li>`).join('')}</ul>` : ''}
+      ${c.adjuntos.length ? `<ul class="ficheros">${c.adjuntos.map((a) => `<li><span class="eti">${esc(a.tipo === 'costes' ? 'Costes' : a.carpeta)}</span> <code>${esc(a.ruta)}</code> <span class="tenue">${kb(a.bytes)}</span></li>`).join('')}</ul>` : ''}
       ${c.avisos.map((a) => `<p class="nota">${esc(a)}</p>`).join('')}
       ${c.notas ? `<p class="nota">Nota del maestro: ${esc(c.notas)}</p>` : ''}
     </div>` : '';
@@ -206,9 +207,13 @@ async function accionDivision(accion, id) {
 
 // ---- Envío real por Microsoft Graph -----------------------------------------------------
 
+// Tipo de contenido del Excel de costes según su extensión (los PDF llevan el suyo por defecto).
+const tipoExcel = (ruta) => /\.xlsx$/i.test(ruta)
+  ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/vnd.ms-excel';
+
 const nombreAdjunto = (a) => {
   const base = a.ruta.split('/').pop();
-  return a.tipo === 'nomina' ? base : `${a.tipo.toUpperCase()} - ${base}`;
+  return a.tipo === 'nomina' || a.tipo === 'costes' ? base : `${a.tipo.toUpperCase()} - ${base}`;
 };
 
 async function enviarReal() {
@@ -228,7 +233,7 @@ async function enviarReal() {
     estado.cargando = `${prueba ? 'Prueba: e' : 'E'}nviando ${i + 1} de ${sel.length}: ${c.id}…`; dibujar();
     try {
       const adjuntos = [];
-      for (const a of c.adjuntos) adjuntos.push({ nombre: nombreAdjunto(a), bytes: await graph.descargarPorId(base, a.id) });
+      for (const a of c.adjuntos) adjuntos.push({ nombre: nombreAdjunto(a), bytes: await graph.descargarPorId(base, a.id), ...(a.tipo === 'costes' ? { tipo: tipoExcel(a.ruta) } : {}) });
       const nombres = adjuntos.map((a) => a.nombre);
       if (new Set(nombres).size !== nombres.length) throw new Error('Dos adjuntos con el mismo nombre');
       const asunto = prueba ? `[PRUEBA para ${c.email}] ${c.asunto}` : c.asunto;

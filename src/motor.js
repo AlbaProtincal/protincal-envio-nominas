@@ -38,6 +38,11 @@ function esPdf(nombre) {
   return /\.pdf$/i.test(nombre);
 }
 
+/** Excel de costes del programa de nóminas: cualquier Excel de la raíz del mes que no sea de importación. */
+function esExcelCostes(nombre) {
+  return /\.(xls|xlt|xlsx)$/i.test(nombre) && !/^~\$/.test(nombre);
+}
+
 /** ¿Aparece `aguja` como secuencia contigua de palabras dentro de `pajar`? */
 function contieneSecuencia(pajar, aguja) {
   if (aguja.length === 0 || aguja.length > pajar.length) return false;
@@ -56,11 +61,19 @@ function contieneSecuencia(pajar, aguja) {
  * @param {number}  nNominas     Nóminas que van en el envío (contando las de dentro de un PDF conjunto)
  * @param {boolean} tieneSS      Lleva RNT/RLC
  * @param {boolean} aTrabajador  Va directamente al trabajador, no a la empresa
+ * @param {boolean} tieneCostes  Lleva el resumen de costes en Excel
  */
-export function textoCorreo({ nNominas, tieneSS, aTrabajador = false }) {
+export function textoCorreo({ nNominas, tieneSS, aTrabajador = false, tieneCostes = false }) {
   // "Buenos días," en una línea y el resto en la siguiente, sin línea en blanco entre medias.
   if (aTrabajador) return 'Buenos días,\nSe adjunta la nómina del mes en curso.';
   const nominas = nNominas > 1 ? 'las nóminas' : nNominas === 1 ? 'la nómina' : '';
+  if (tieneCostes) {
+    const partes = [nominas, tieneSS ? (nominas ? 'seguros sociales' : 'los seguros sociales') : '']
+      .filter(Boolean);
+    partes.push(partes.length ? 'resumen de costes' : 'el resumen de costes');
+    const lista = partes.length > 1 ? `${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}` : partes[0];
+    return `Buenos días,\nAdjunto ${lista} del mes en curso.`;
+  }
   const que = nominas && tieneSS ? `${nominas} y seguros sociales`
     : nominas || 'los seguros sociales';
   return `Buenos días,\nAdjunto ${que} del mes en curso.`;
@@ -109,7 +122,7 @@ export function leerMaestro(tabla, tablaTrabajadores = []) {
     }));
   tabla.slice(1).forEach((f, i) => {
     const numFila = i + 2; // como se ve en Excel
-    const [alias, razon, email, recibe, notas, indiv] = f;
+    const [alias, razon, email, recibe, notas, indiv, costes] = f;
     if (!alias && !razon && !email && !recibe) return; // fila vacía
     const aliases = String(alias ?? '').split(';').map((a) => a.trim()).filter(Boolean);
     const razones = String(razon ?? '').split(';').map((r) => r.trim()).filter(Boolean);
@@ -130,6 +143,8 @@ export function leerMaestro(tabla, tablaTrabajadores = []) {
       envio: /^trabajador(es|a|as)?$/i.test(String(indiv ?? '').trim()) ? 'TRABAJADOR'
         : /^(si|sí|s|x)$/i.test(String(indiv ?? '').trim()) ? 'INDIVIDUAL' : 'CONJUNTO',
       trabajadores: trabajadores.filter((t) => aliases.some((al) => palabras(al).join(' ') === t.empresa)),
+      // Columna G del maestro (RESUMEN DE COSTES): SI → se adjunta además el Excel de costes del mes.
+      costes: /^(si|sí|s|x)$/i.test(String(costes ?? '').trim()),
     };
     fila.individuales = fila.envio !== 'CONJUNTO';
     if (aliases.length === 0) errores.push({ fila: numFila, detalle: 'Fila sin alias de nómina' });
@@ -194,11 +209,13 @@ export function prechequeo(e) {
   // ---- 1. Clasificar los ficheros de la carpeta de nóminas -------------------------
   const sueltas = [];        // PDF de nómina en la raíz de la carpeta del mes
   const subcarpetas = new Map(); // nombre de subcarpeta -> PDFs dentro
-  const ignorados = [];      // costes, importaciones, no-PDF: nunca se envían
+  const ignorados = [];      // costes, importaciones, no-PDF: no se envían (salvo los costes de quien lo pide en el maestro)
+  const excelCostes = [];    // Excel de costes de la raíz del mes: solo se adjuntan a las filas con RESUMEN DE COSTES = SI
   for (const f of e.nominas ?? []) {
     const partes = f.ruta.split(/[\\/]/);
     const nombre = partes[partes.length - 1];
     const w = palabras(sinExtension(nombre));
+    if (partes.length === 1 && esExcelCostes(nombre) && !w.includes('importar')) excelCostes.push({ ...f, nombre, w });
     if (!esPdf(nombre) || w.includes('costes') || w.includes('importar')) {
       ignorados.push(f.ruta);
       continue;
@@ -234,6 +251,24 @@ export function prechequeo(e) {
       const id = filas[0].id;
       if (!nominaDeFila.has(id)) nominaDeFila.set(id, []);
       nominaDeFila.get(id).push(f);
+    }
+  }
+
+  // Excel de costes: solo cuentan los de las filas que lo piden. Tienen que llevar el mes en el nombre
+  // y casar con UNA sola fila del maestro; si no, no se adjuntan a nadie.
+  const costesDeFila = new Map(); // fila.id -> [ficheros]
+  const costesAmbiguos = new Map(); // fila.id -> [rutas]
+  for (const f of excelCostes) {
+    if (!f.w.includes(mm) && !f.w.includes(String(mes))) continue;
+    const filas = filasDeAlias(f.w);
+    if (filas.length === 1) {
+      if (!costesDeFila.has(filas[0].id)) costesDeFila.set(filas[0].id, []);
+      costesDeFila.get(filas[0].id).push(f);
+    } else {
+      for (const r of filas) {
+        if (!costesAmbiguos.has(r.id)) costesAmbiguos.set(r.id, []);
+        costesAmbiguos.get(r.id).push(f.ruta);
+      }
     }
   }
 
@@ -348,6 +383,12 @@ export function prechequeo(e) {
     }
     const rnt = [...(rntDeFila.get(r.id) ?? [])].sort(porNombre);
     const rlc = [...(rlcDeFila.get(r.id) ?? [])].sort(porNombre);
+    const costes = r.costes ? [...(costesDeFila.get(r.id) ?? [])].sort(porNombre) : [];
+    if (r.costes && costes.length > 1) {
+      incidencia = incidencia ?? (`Hay ${costes.length} Excel de costes candidatos: ` + costes.map((f) => f.nombre).join(' · '));
+    } else if (r.costes && costes.length === 0 && costesAmbiguos.has(r.id)) {
+      incidencia = incidencia ?? ('Excel de costes que casa con varias filas del maestro: ' + costesAmbiguos.get(r.id).join(' · '));
+    }
 
     const compartido = r.email && (usoEmail.get(r.email.toLowerCase()) ?? 0) > 1;
     const asunto = compartido
@@ -367,10 +408,10 @@ export function prechequeo(e) {
 
     if (r.recibe === 'NADA') {
       if (tieneAlgo) avisos.push('Tiene documentos este mes pero el maestro dice NADA');
-      return { ...base, estado: ESTADO.NO_SE_ENVIA, adjuntos: [], cuenta: cuenta(nominas, rnt, rlc), faltan, avisos };
+      return { ...base, estado: ESTADO.NO_SE_ENVIA, adjuntos: [], cuenta: cuenta(nominas, rnt, rlc, costes), faltan, avisos };
     }
     if (r.recibe === 'INVALIDO') {
-      return { ...base, estado: ESTADO.INCIDENCIA, adjuntos: [], cuenta: cuenta(nominas, rnt, rlc), faltan,
+      return { ...base, estado: ESTADO.INCIDENCIA, adjuntos: [], cuenta: cuenta(nominas, rnt, rlc, costes), faltan,
         avisos: ['Columna RECIBE no válida en el maestro'] };
     }
 
@@ -380,7 +421,7 @@ export function prechequeo(e) {
     const enOutlook = r.email && enviadosOutlook.some((c) =>
       c.para === r.email.toLowerCase() && c.asunto === palabras(asunto).join(' '));
     if (enRegistro || enOutlook) {
-      return { ...base, estado: ESTADO.YA_ENVIADO, adjuntos: [], cuenta: cuenta(nominas, rnt, rlc), faltan, avisos };
+      return { ...base, estado: ESTADO.YA_ENVIADO, adjuntos: [], cuenta: cuenta(nominas, rnt, rlc, costes), faltan, avisos };
     }
 
     if (!emailValido(r.email)) incidencia = incidencia ?? (r.email ? `Correo no válido: "${r.email}"` : 'Sin correo en el maestro');
@@ -389,7 +430,7 @@ export function prechequeo(e) {
       incidencia = incidencia ?? ('Fichero que casa con varias filas del maestro: ' + ambiguosFila.map((a) => a.ruta).join(' · '));
     }
     if (incidencia) {
-      return { ...base, estado: ESTADO.INCIDENCIA, adjuntos: [], cuenta: cuenta(nominas, rnt, rlc), faltan, avisos: [incidencia, ...avisos] };
+      return { ...base, estado: ESTADO.INCIDENCIA, adjuntos: [], cuenta: cuenta(nominas, rnt, rlc, costes), faltan, avisos: [incidencia, ...avisos] };
     }
 
     if (quiereNomina && nominas.length === 0) faltan.push(faltaDividir ?? 'nómina');
@@ -400,20 +441,23 @@ export function prechequeo(e) {
     }
     if (!quiereSS && (rnt.length || rlc.length)) avisos.push('Tiene RNT/RLC pero el maestro dice solo NOMINA: no se adjuntan');
     if (!quiereNomina && nominas.length) avisos.push('Tiene nómina pero el maestro dice solo SS: no se adjunta');
+    if (r.costes && costes.length === 0) faltan.push('resumen de costes (Excel)');
+    if (r.costes && costes.length === 1) avisos.push('Lleva además el resumen de costes en Excel (lo pide el maestro)');
 
     const adjuntos = [
       ...(quiereNomina ? nominas.map((f) => ({ tipo: 'nomina', carpeta: 'Nóminas', ruta: f.ruta, bytes: f.bytes ?? 0, nominas: f.nominas ?? 1, id: f.id })) : []),
       ...(quiereSS ? rnt.map((f) => ({ tipo: 'rnt', carpeta: 'RNT', ruta: f.ruta, bytes: f.bytes ?? 0, id: f.id })) : []),
       ...(quiereSS ? rlc.map((f) => ({ tipo: 'rlc', carpeta: 'RLC', ruta: f.ruta, bytes: f.bytes ?? 0, id: f.id })) : []),
+      ...costes.map((f) => ({ tipo: 'costes', carpeta: 'Nóminas', ruta: f.ruta, bytes: f.bytes ?? 0, id: f.id })),
     ];
     const nNominas = adjuntos.filter((x) => x.tipo === 'nomina').reduce((n, x) => n + x.nominas, 0);
     return {
       ...base,
       nNominas,
-      texto: textoCorreo({ nNominas, tieneSS: adjuntos.some((x) => x.tipo !== 'nomina') }),
+      texto: textoCorreo({ nNominas, tieneSS: adjuntos.some((x) => x.tipo === 'rnt' || x.tipo === 'rlc'), tieneCostes: costes.length > 0 }),
       estado: faltan.length ? ESTADO.PENDIENTE : ESTADO.LISTO,
       adjuntos: faltan.length ? [] : adjuntos,
-      cuenta: cuenta(quiereNomina ? nominas : [], quiereSS ? rnt : [], quiereSS ? rlc : []),
+      cuenta: cuenta(quiereNomina ? nominas : [], quiereSS ? rnt : [], quiereSS ? rlc : [], costes),
       bytes: adjuntos.reduce((s, a) => s + a.bytes, 0),
       faltan,
       avisos,
@@ -552,6 +596,6 @@ export function candidatosNuevos(huerfanos) {
   return { nominas, seguros: [...seguros.values()], sinRenombrar, otros };
 }
 
-function cuenta(nominas, rnt, rlc) {
-  return { nominas: nominas.length, rnt: rnt.length, rlc: rlc.length };
+function cuenta(nominas, rnt, rlc, costes = []) {
+  return { nominas: nominas.length, rnt: rnt.length, rlc: rlc.length, ...(costes.length ? { costes: costes.length } : {}) };
 }

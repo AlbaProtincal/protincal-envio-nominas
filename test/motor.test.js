@@ -277,3 +277,71 @@ test('cuerpo del correo: texto, firma, logo incrustado y aviso legal; el texto s
   assert.ok(html.includes('gestion@protincal.es'));
   assert.equal((html.match(/Muchas gracias/g) ?? []).length, 1);
 });
+
+// ---- Resumen de costes en Excel (columna G del maestro) ------------------------------------
+
+const CON_COSTES = leerMaestro([
+  [...CABECERA, 'NÓMINAS INDIVIDUALES', 'RESUMEN DE COSTES'],
+  ['gimnasio', 'GIMNASIO VEGA SL', 'vega@example.com', 'AMBAS', null, null, 'SI'],
+  ['panaderia', 'PANADERIA LUNA, S.L.', 'luna@example.com', 'AMBAS', null, null, null],
+  ['gimnasio norte', 'GIMNASIO NORTE SL', 'norte@example.com', 'NOMINA', null, null, 'SI'],
+]).filas;
+
+test('resumen de costes: solo se adjunta a quien tiene SI en el maestro, y el texto lo dice', () => {
+  const r = prechequeo({
+    mes: 12, anio: 2026, maestro: CON_COSTES.slice(0, 2),
+    nominas: [f('gimnasio nom 12.pdf'), f('gimnasio costes 12.xlt'), f('panaderia nom 12.pdf'), f('panaderia costes 12.xls'),
+      f('IMPORTAR QUANTUM/gimnasio importar 12.xlsx')],
+    rnt: [f('GIMNASIO VEGA SL.pdf'), f('PANADERIA LUNA, S.L..pdf')],
+    rlc: [f('GIMNASIO VEGA SL.pdf'), f('PANADERIA LUNA, S.L..pdf')],
+  });
+  const g = cliente(r, 'gimnasio');
+  assert.equal(g.estado, ESTADO.LISTO);
+  assert.deepEqual(g.adjuntos.map((a) => `${a.tipo}:${a.ruta}`), [
+    'nomina:gimnasio nom 12.pdf', 'rnt:GIMNASIO VEGA SL.pdf', 'rlc:GIMNASIO VEGA SL.pdf', 'costes:gimnasio costes 12.xlt',
+  ]);
+  assert.equal(g.texto, 'Buenos días,\nAdjunto la nómina, seguros sociales y resumen de costes del mes en curso.');
+  assert.equal(g.cuenta.costes, 1);
+  const p = cliente(r, 'panaderia');
+  assert.equal(p.estado, ESTADO.LISTO);
+  assert.equal(p.adjuntos.length, 3);
+  assert.ok(p.adjuntos.every((a) => a.tipo !== 'costes'));
+  assert.equal(p.texto, 'Buenos días,\nAdjunto la nómina y seguros sociales del mes en curso.');
+});
+
+test('resumen de costes: vale también el Excel guardado como "nom MM.xls"; si falta, PENDIENTE y sin adjuntos', () => {
+  const comun = { mes: 11, anio: 2026, maestro: CON_COSTES.slice(0, 1), rnt: [f('GIMNASIO VEGA SL.pdf')], rlc: [f('GIMNASIO VEGA SL.pdf')] };
+  const ok = cliente(prechequeo({ ...comun, nominas: [f('gimnasio nom 11.pdf'), f('gimnasio nom 11.xls')] }), 'gimnasio');
+  assert.equal(ok.estado, ESTADO.LISTO);
+  assert.equal(ok.adjuntos.at(-1).ruta, 'gimnasio nom 11.xls');
+  // Sin Excel, o con el de otro mes: no sale a medias.
+  for (const nominas of [[f('gimnasio nom 11.pdf')], [f('gimnasio nom 11.pdf'), f('gimnasio costes 10.xls')]]) {
+    const c = cliente(prechequeo({ ...comun, nominas }), 'gimnasio');
+    assert.equal(c.estado, ESTADO.PENDIENTE);
+    assert.deepEqual(c.faltan, ['resumen de costes (Excel)']);
+    assert.equal(c.adjuntos.length, 0);
+  }
+});
+
+test('resumen de costes: dos candidatos o un Excel que casa con dos filas es incidencia, no se envía', () => {
+  const dos = cliente(prechequeo({
+    mes: 12, anio: 2026, maestro: CON_COSTES.slice(0, 1),
+    nominas: [f('gimnasio nom 12.pdf'), f('gimnasio costes 12.xlt'), f('gimnasio nom 12.xls')],
+    rnt: [f('GIMNASIO VEGA SL.pdf')], rlc: [f('GIMNASIO VEGA SL.pdf')],
+  }), 'gimnasio');
+  assert.equal(dos.estado, ESTADO.INCIDENCIA);
+  assert.equal(dos.adjuntos.length, 0);
+  // "gimnasio norte costes 12.xls" casa con "gimnasio" y con "gimnasio norte": no se adjunta a ninguno.
+  const r = prechequeo({
+    mes: 12, anio: 2026, maestro: [CON_COSTES[0], CON_COSTES[2]],
+    nominas: [f('gimnasio norte costes 12.xls')], rnt: [], rlc: [],
+  });
+  assert.ok(r.clientes.every((c) => c.adjuntos.length === 0));
+  assert.equal(cliente(r, 'gimnasio').estado, ESTADO.INCIDENCIA);
+});
+
+test('texto del correo con resumen de costes', () => {
+  assert.equal(textoCorreo({ nNominas: 3, tieneSS: true, tieneCostes: true }), 'Buenos días,\nAdjunto las nóminas, seguros sociales y resumen de costes del mes en curso.');
+  assert.equal(textoCorreo({ nNominas: 1, tieneSS: false, tieneCostes: true }), 'Buenos días,\nAdjunto la nómina y resumen de costes del mes en curso.');
+  assert.equal(textoCorreo({ nNominas: 0, tieneSS: false, tieneCostes: true }), 'Buenos días,\nAdjunto el resumen de costes del mes en curso.');
+});

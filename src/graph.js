@@ -1,6 +1,6 @@
 // Conexión con Microsoft 365 (Microsoft Graph): inicio de sesión, OneDrive, Excel y correo.
 // Escribe solo lo que la app confirma: PDF nuevos (sin sobrescribir), carpetas y el estado de contabilidad.
-import { CONFIG } from './config.js?v=mx4hpg4o';
+import { CONFIG } from './config.js?v=my8fzu6x';
 
 const GRAPH = 'https://graph.microsoft.com/v1.0';
 let pca = null;
@@ -220,7 +220,7 @@ export const MAX_TOTAL = 2.8 * 1024 * 1024;
 /**
  * Envía un correo desde el buzón de la sesión con /me/sendMail (solo necesita el permiso Mail.Send)
  * y lo guarda en Enviados. El logo de la firma va como adjunto en línea.
- * @param {{ para: string, asunto: string, html: string, adjuntos: Array<{nombre, bytes}>, logo?: {bytes, cid} }} c
+ * @param {{ para: string, asunto: string, html: string, adjuntos: Array<{nombre, bytes, tipo?}>, logo?: {bytes, cid} }} c
  */
 export async function enviarCorreo({ para, cc = [], asunto, html, adjuntos, logo }) {
   const total = adjuntos.reduce((n, a) => n + a.bytes.length, 0) + (logo?.bytes.length ?? 0);
@@ -234,7 +234,7 @@ export async function enviarCorreo({ para, cc = [], asunto, html, adjuntos, logo
       ccRecipients: cc.map((address) => ({ emailAddress: { address } })),
       attachments: [
         ...(logo ? [fichero('logo-protincal.jpg', 'image/jpeg', logo.bytes, { isInline: true, contentId: logo.cid })] : []),
-        ...adjuntos.map((a) => fichero(a.nombre, 'application/pdf', a.bytes)),
+        ...adjuntos.map((a) => fichero(a.nombre, a.tipo ?? 'application/pdf', a.bytes)),
       ],
     },
     saveToSentItems: true,

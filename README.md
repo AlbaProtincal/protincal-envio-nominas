@@ -40,7 +40,10 @@ Además lista los **huérfanos**: ficheros que no casan con ninguna fila del mae
 
 - El emparejamiento sale solo del maestro (`MAESTRO clientes nominas.xlsx`, hoja `Maestro`), nunca por parecido.
 - Nómina: PDF de `Nóminas/MMAAAA` cuyo nombre contiene el alias (por palabras completas) y termina en ` MM`.
-  Los ficheros de costes y de importación a Quantum nunca se envían.
+  Los ficheros de importación a Quantum nunca se envían. Los de costes tampoco, salvo a los clientes con
+  `SI` en la columna `RESUMEN DE COSTES` del maestro (columna G): a esos se les adjunta además el Excel de
+  costes de la raíz del mes cuyo nombre contiene su alias y el mes. Si falta, el cliente queda pendiente;
+  si hay más de uno, queda como incidencia.
 - Si existe una subcarpeta con el nombre exacto de un alias, se envían las nóminas individuales que contiene
   en lugar de la nómina conjunta.
 - RNT y RLC: PDF de `Seguros Sociales/AAAA/MM.AAAA/RNT|RLC` (mes anterior al de la nómina) cuyo nombre es la
